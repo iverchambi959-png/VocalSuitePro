@@ -1,0 +1,34 @@
+name: Build plugins
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --config Release --parallel 4
+      - name: Sign (ad-hoc) and package macOS
+        if: runner.os == 'macOS'
+        run: |
+          cd build/VocalSuitePro_artefacts/Release
+          codesign --force --deep -s - "VST3/VocalSuite Pro.vst3"
+          codesign --force --deep -s - "AU/VocalSuite Pro.component"
+          zip -ry "$GITHUB_WORKSPACE/VocalSuitePro-macOS.zip" VST3 AU
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'macOS'
+        with:
+          name: VocalSuitePro-macOS-VST3-AU
+          path: VocalSuitePro-macOS.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: VocalSuitePro-Windows-VST3
+          path: build/VocalSuitePro_artefacts/Release/VST3
+          if-no-files-found: error
